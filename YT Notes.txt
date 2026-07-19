@@ -1,0 +1,63 @@
+YTNova — Setup & Usage Notes
+
+─────────────────────────────────────────────────────────────
+STEP 1 — Get a YouTube Data API Key (free)
+─────────────────────────────────────────────────────────────
+1. Go to https://console.cloud.google.com/
+2. Sign in, then "Select a project" → "New Project" (e.g. "YTNova") → Create.
+3. Left menu → APIs & Services → Library → search "YouTube Data API v3" → Enable.
+4. Left menu → APIs & Services → Credentials → "+ Create Credentials" → API key.
+5. Copy the key. (Optional: restrict it to "YouTube Data API v3".)
+
+Free quota is 10,000 units/day. Each liveChat/messages poll costs a few
+units regardless of how many messages come back, so YTNova pulls up to
+2000 messages per call and paces itself using YouTube's own suggested
+poll interval — a full stream session comfortably fits inside the quota.
+
+─────────────────────────────────────────────────────────────
+STEP 2 — Run it
+─────────────────────────────────────────────────────────────
+npm install
+npm start
+Paste the API key and a channel URL / video URL / channel ID into the
+app, then click Connect. The key is only ever stored in localStorage on
+your machine (or in .env as YOUTUBE_API_KEY, copy .env.example to .env).
+
+─────────────────────────────────────────────────────────────
+Sound effects
+─────────────────────────────────────────────────────────────
+Click the ☰ menu (top-left) to open Sound Settings. Two events have
+sounds: Super Chat and Membership Gift (YouTube has no equivalent of
+TikTok's like/follow/share, so there's nothing to hook those up to, and
+chat messages intentionally have no ping — only TTS reads those).
+
+Default clips live in /sounds (superchat.mp3, membership.mp3). Edit the
+path field directly, or click Browse to pick any .mp3/.wav on disk, then
+Test to preview. Keep clips 5 seconds or under for best results.
+
+─────────────────────────────────────────────────────────────
+STEP 3 — Package into a Windows .exe
+─────────────────────────────────────────────────────────────
+npm run dist
+Output lands in release\win-unpacked\YTNova.exe
+
+─────────────────────────────────────────────────────────────
+How this differs from NovaNova (TikTok version), and why
+─────────────────────────────────────────────────────────────
+- No websocket library needed — YouTube Live Chat is REST/polling-based,
+  so there's no tiktok-live-connector-equivalent dependency to carry.
+- Polling cadence follows the interval YouTube's API itself returns
+  (pollingIntervalMillis) instead of a hardcoded 5s timer, so it never
+  polls faster than YouTube wants and won't burn quota needlessly.
+- Uses a recursive setTimeout (schedule next poll only after the
+  current one finishes) instead of setInterval, so slow responses can
+  never cause overlapping/stacked requests.
+- Repeated polling errors back off exponentially (2s → 4s → ... → 30s
+  cap) instead of retrying every 5s forever.
+- Text-to-speech reuses one persistent PowerShell process instead of
+  spawning a new powershell.exe per message — each spawn is ~300-500ms
+  of pure OS overhead, which matters a lot in a busy chat.
+- Single-page UI with no React Router — one screen, no route-switching
+  overhead or extra dependency for what's a single-view dashboard.
+- Auto-detects when the stream goes offline (offlineAt) and disconnects
+  cleanly instead of polling a dead chat forever.

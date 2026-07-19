@@ -1,0 +1,51 @@
+{
+  "name": "ytnova",
+  "version": "1.0.0",
+  "description": "YouTube Live Chat Companion built with Electron + React",
+  "main": "main.js",
+  "type": "module",
+  "author": "Keith Jeter",
+  "license": "MIT",
+  "scripts": {
+    "dev": "concurrently -k \"vite\" \"npx wait-on http://localhost:5174 && electron .\"",
+    "vite": "vite",
+    "electron": "electron .",
+    "build": "vite build",
+    "preview": "vite preview",
+    "start": "concurrently -k \"vite\" \"npx wait-on http://localhost:5174 && electron .\"",
+    "test": "echo \"No tests configured\"",
+    "dist": "npm run build && electron-builder"
+  },
+  "dependencies": {
+    "@fortawesome/fontawesome-free": "^6.6.0",
+    "dotenv": "^16.4.5",
+    "electron": "^29.0.0",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1"
+  },
+  "devDependencies": {
+    "@vitejs/plugin-react": "^5.0.2",
+    "concurrently": "^8.2.2",
+    "electron-builder": "^26.0.12",
+    "vite": "^5.4.10",
+    "wait-on": "^7.2.0"
+  },
+  "build": {
+    "appId": "com.ytnova.app",
+    "productName": "YTNova",
+    "directories": {
+      "output": "release"
+    },
+    "files": [
+      "dist/**/*",
+      "main.js",
+      "preload.cjs",
+      ".env",
+      "sounds/**/*",
+      "package.json"
+    ],
+    "win": {
+      "target": "nsis"
+    }
+  }
+}
