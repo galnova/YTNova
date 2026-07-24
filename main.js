@@ -22,9 +22,44 @@ let seenMessageIds = new Set();
 let activeApiKey = '';
 let activeSource = '';
 let pollErrorStreak = 0;
+let userMessageStreaks = new Map();
+let userCooldowns = new Map();
 
 const MIN_POLL_MS = 2000;
 const MAX_BACKOFF_MS = 30000;
+const SPAM_REPEAT_THRESHOLD = 5;
+const SPAM_COOLDOWN_MS = 60000;
+
+// Drops a chat message once the same viewer sends the same text five times
+// in a row, then ignores everything from them for a minute so one spammer
+// (repeated share links, copy-pasted messages, etc.) can't dominate the
+// feed or TTS queue.
+function isSpamSuppressed(item, message) {
+  const authorId = item?.authorDetails?.channelId || item?.authorDetails?.displayName || 'unknown';
+  const now = Date.now();
+
+  const cooldownUntil = userCooldowns.get(authorId);
+  if (cooldownUntil) {
+    if (now < cooldownUntil) return true;
+    userCooldowns.delete(authorId);
+    userMessageStreaks.delete(authorId);
+  }
+
+  const streak = userMessageStreaks.get(authorId);
+  if (streak && streak.message === message) {
+    streak.count += 1;
+  } else {
+    userMessageStreaks.set(authorId, { message, count: 1 });
+  }
+
+  if (userMessageStreaks.get(authorId).count >= SPAM_REPEAT_THRESHOLD) {
+    userCooldowns.set(authorId, now + SPAM_COOLDOWN_MS);
+    userMessageStreaks.delete(authorId);
+    return true;
+  }
+
+  return false;
+}
 
 function safePsString(str = '') {
   return String(str)
@@ -113,6 +148,8 @@ function clearPolling() {
   nextPageToken = null;
   seenMessageIds = new Set();
   pollErrorStreak = 0;
+  userMessageStreaks = new Map();
+  userCooldowns = new Map();
 }
 
 function sendStatus(win, connected) {
@@ -230,6 +267,8 @@ async function pollLiveChat(win, apiKey, liveChatId) {
       const type = normalizeType(item);
       const message = getDisplayMessage(item);
       const author = item?.authorDetails?.displayName || 'viewer';
+
+      if (type === 'chat' && isSpamSuppressed(item, message)) continue;
 
       const payload = {
         type,
